@@ -5,7 +5,15 @@ CREATE TABLE usuarios (
   id_usuario INT AUTO_INCREMENT PRIMARY KEY,
   nombres VARCHAR(80) NOT NULL,
   apellidos VARCHAR(100) NOT NULL,
-  correo VARCHAR(150) NOT NULL UNIQUE,
+  correo VARCHAR(150) NULL UNIQUE,
+  nombre_usuario VARCHAR(80) NULL,
+  rol ENUM('POSTULANTE','ADMIN') NOT NULL DEFAULT 'POSTULANTE',
+  clave_inicial BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE KEY uq_usuario_alias (nombre_usuario),
+  CONSTRAINT ck_usuario_acceso CHECK (
+    (correo IS NOT NULL OR (rol = 'ADMIN' AND nombre_usuario IS NOT NULL))
+    AND (correo IS NULL OR LOWER(TRIM(correo)) <> 'admin')
+  ),
   password_hash VARCHAR(255) NOT NULL,
   especialidad VARCHAR(120),
   region VARCHAR(100),
@@ -38,6 +46,8 @@ CREATE TABLE preguntas (
   dificultad ENUM('BASICA','INTERMEDIA','AVANZADA') NOT NULL DEFAULT 'INTERMEDIA',
   tipo VARCHAR(40) NOT NULL DEFAULT 'OPCION_MULTIPLE',
   estado BOOLEAN NOT NULL DEFAULT TRUE,
+  id_reemplazo INT NULL,
+  CONSTRAINT fk_pregunta_reemplazo FOREIGN KEY (id_reemplazo) REFERENCES preguntas(id_pregunta),
   CONSTRAINT fk_pregunta_tema FOREIGN KEY (id_tema) REFERENCES temas(id_tema),
   INDEX idx_pregunta_tema (id_tema, estado)
 ) ENGINE=InnoDB;
@@ -130,3 +140,6 @@ INSERT INTO temas(id_categoria,nombre,descripcion) VALUES
 
 INSERT INTO recursos(id_categoria,titulo,descripcion,tipo,url) VALUES
 (NULL,'Portal de recursos MAGISTRA','Acceso a materiales complementarios del proyecto.','ENLACE','https://docente-mag.lovable.app/#recursos');
+
+INSERT INTO usuarios(nombres,apellidos,nombre_usuario,password_hash,rol,clave_inicial,estado)
+VALUES ('Administrador','MAGISTRA','admin','120000:9SAd/zcbV2ed8/imYBJ89w==:4rUDEudphy60kx93perdKwtdXIKKaf+7VOufWCPJdYw=','ADMIN',TRUE,TRUE);

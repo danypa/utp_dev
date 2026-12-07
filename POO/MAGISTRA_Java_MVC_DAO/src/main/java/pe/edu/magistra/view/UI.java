@@ -5,6 +5,7 @@ import javax.swing.border.Border;
 import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Locale;
 
@@ -16,6 +17,7 @@ final class UI {
     static final Color MARINO = new Color(0x27315B);
     static final Color AZUL = new Color(0x3069CE);
     static final Color AZUL_CLARO = new Color(0xEAF2FF);
+    static final Color CIAN = new Color(0x2CA4D6);
     static final Color LINEA = new Color(0xCAD7E9);
     static final Color FONDO = new Color(0xF4F7FB);
     static final Color VERDE = new Color(0x206950);
@@ -27,6 +29,7 @@ final class UI {
         MENU(MARINO, null, new Color(0x3C4A79), null, 10),
         TARJETA(Color.WHITE, new Color(0xABC2E7), new Color(0xF2F7FF), AZUL, 25),
         OPCION(new Color(0xF5F7FB), LINEA, AZUL_CLARO, AZUL, 10),
+        SECUNDARIA(AZUL, null, new Color(0x2458B2), null, 10),
         PRINCIPAL(AZUL, null, new Color(0x2458B2), null, 14);
 
         final Color fondo, borde, resaltado, bordeActivo;
@@ -70,9 +73,60 @@ final class UI {
     }
 
     static JButton btn(String t) {
-        JButton b = new JButton(t);
-        b.setFont(FONT);
-        return b;
+        return boton(t, Estilo.PRINCIPAL);
+    }
+
+    enum IconoDashboard {
+        PRACTICAR, TEMA, HISTORIAL, PROGRESO, RECURSOS,
+        USUARIOS, PREGUNTAS, CATEGORIAS, CLAVE, SALIR
+    }
+
+    static JButton dashboardButton(String titulo, Icon icono) {
+        JButton boton = new JButton(titulo.toUpperCase(Locale.ROOT), icono) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                ButtonModel modelo = getModel();
+                boolean resaltado = modelo.isRollover() || modelo.isPressed() || hasFocus();
+                redondear(g, this, resaltado ? new Color(0xF2F7FF) : Color.WHITE,
+                        resaltado ? new Color(0x8FB5E8) : LINEA, 16, resaltado ? 2 : 1);
+                super.paintComponent(g);
+            }
+        };
+        prepararBoton(boton);
+        boton.setText(textoDashboard(titulo));
+        boton.getAccessibleContext().setAccessibleName(titulo);
+        boton.setFont(FONT.deriveFont(Font.BOLD, 11f));
+        boton.setForeground(TINTA);
+        boton.setHorizontalAlignment(SwingConstants.CENTER);
+        boton.setVerticalAlignment(SwingConstants.CENTER);
+        boton.setHorizontalTextPosition(SwingConstants.CENTER);
+        boton.setVerticalTextPosition(SwingConstants.BOTTOM);
+        boton.setIconTextGap(8);
+        boton.setBorder(margen(13, 8, 13, 8));
+        boton.setPreferredSize(new Dimension(150, 116));
+        boton.setToolTipText(titulo);
+        return boton;
+    }
+
+    private static String textoDashboard(String titulo) {
+        StringBuilder html = new StringBuilder("<html><div style='text-align:center'>");
+        int caracteres = 0;
+        for (String palabra : titulo.toUpperCase(Locale.ROOT).trim().split("\\s+")) {
+            if (caracteres > 0 && caracteres + palabra.length() > 18) {
+                html.append("<br>");
+                caracteres = 0;
+            } else if (caracteres > 0) {
+                html.append(' ');
+                caracteres++;
+            }
+            html.append(palabra);
+            caracteres += palabra.length();
+        }
+        return html.append("</div></html>").toString();
+    }
+
+    static Icon iconoDashboard(IconoDashboard tipo) {
+        return new IconoDashboardPintado(tipo);
     }
 
     static JLabel label(String t) {
@@ -236,6 +290,142 @@ final class UI {
         boton.setFocusPainted(false);
         boton.setRolloverEnabled(true);
         boton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    }
+
+    private static final class IconoDashboardPintado implements Icon {
+        private final IconoDashboard tipo;
+
+        private IconoDashboardPintado(IconoDashboard tipo) {
+            this.tipo = tipo;
+        }
+
+        @Override
+        public int getIconWidth() { return 54; }
+
+        @Override
+        public int getIconHeight() { return 54; }
+
+        @Override
+        public void paintIcon(Component componente, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.translate(x, y);
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                switch (tipo) {
+                    case PRACTICAR, TEMA, CATEGORIAS -> mosaico(g);
+                    case HISTORIAL -> reporte(g);
+                    case PROGRESO -> barras(g);
+                    case RECURSOS -> datos(g);
+                    case USUARIOS -> usuarios(g);
+                    case PREGUNTAS -> lista(g);
+                    case CLAVE -> clave(g);
+                    case SALIR -> salir(g);
+                }
+            } finally {
+                g.dispose();
+            }
+        }
+
+        private static void mosaico(Graphics2D g) {
+            int[] tonos = {MARINO.getRGB(), CIAN.getRGB(), MARINO.getRGB(), CIAN.getRGB()};
+            int indice = 0;
+            for (int fila = 0; fila < 2; fila++) {
+                for (int columna = 0; columna < 2; columna++) {
+                    g.setColor(new Color(tonos[indice++]));
+                    g.fillRoundRect(4 + columna * 24, 4 + fila * 24, 19, 19, 4, 4);
+                }
+            }
+            g.setColor(CIAN);
+            g.fillRoundRect(28, 4, 19, 19, 4, 4);
+        }
+
+        private static void reporte(Graphics2D g) {
+            g.setColor(MARINO);
+            g.fillRoundRect(9, 5, 35, 44, 4, 4);
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(2f));
+            g.drawLine(16, 16, 37, 16);
+            g.drawLine(16, 24, 37, 24);
+            g.drawLine(16, 32, 30, 32);
+            g.setColor(CIAN);
+            g.fillOval(31, 31, 15, 15);
+            g.setColor(MARINO);
+            g.drawLine(43, 43, 51, 51);
+        }
+
+        private static void barras(Graphics2D g) {
+            g.setColor(MARINO);
+            g.fillRoundRect(5, 30, 10, 19, 2, 2);
+            g.fillRoundRect(21, 19, 10, 30, 2, 2);
+            g.fillRoundRect(37, 7, 10, 42, 2, 2);
+            g.setColor(CIAN);
+            g.setStroke(new BasicStroke(2.8f));
+            Path2D flecha = new Path2D.Double();
+            flecha.moveTo(5, 25);
+            flecha.lineTo(18, 18);
+            flecha.lineTo(28, 22);
+            flecha.lineTo(47, 7);
+            g.draw(flecha);
+            g.drawLine(39, 7, 47, 7);
+            g.drawLine(47, 7, 47, 15);
+        }
+
+        private static void datos(Graphics2D g) {
+            g.setColor(MARINO);
+            g.fillOval(8, 5, 39, 14);
+            g.fillRect(8, 12, 39, 12);
+            g.fillOval(8, 18, 39, 14);
+            g.fillRect(8, 25, 39, 12);
+            g.fillOval(8, 31, 39, 14);
+            g.setColor(CIAN);
+            g.fillOval(15, 8, 25, 5);
+        }
+
+        private static void usuarios(Graphics2D g) {
+            g.setColor(MARINO);
+            g.fillOval(19, 4, 16, 16);
+            g.fillRoundRect(11, 23, 32, 24, 12, 12);
+            g.setColor(CIAN);
+            g.fillOval(5, 13, 12, 12);
+            g.fillRoundRect(1, 29, 20, 16, 8, 8);
+            g.fillOval(37, 13, 12, 12);
+            g.fillRoundRect(33, 29, 20, 16, 8, 8);
+        }
+
+        private static void lista(Graphics2D g) {
+            g.setColor(MARINO);
+            g.fillRoundRect(10, 7, 36, 43, 4, 4);
+            g.setColor(CIAN);
+            g.fillRoundRect(20, 2, 16, 10, 3, 3);
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(2f));
+            g.drawLine(17, 20, 21, 24);
+            g.drawLine(21, 24, 28, 16);
+            g.drawLine(31, 20, 40, 20);
+            g.drawLine(17, 32, 21, 36);
+            g.drawLine(21, 36, 28, 28);
+            g.drawLine(31, 32, 40, 32);
+        }
+
+        private static void clave(Graphics2D g) {
+            g.setColor(MARINO);
+            g.drawRoundRect(12, 24, 32, 25, 5, 5);
+            g.drawArc(19, 6, 18, 27, 0, 180);
+            g.setColor(CIAN);
+            g.fillOval(26, 32, 5, 5);
+            g.fillRect(28, 37, 2, 7);
+        }
+
+        private static void salir(Graphics2D g) {
+            g.setColor(MARINO);
+            g.drawRoundRect(7, 7, 25, 41, 4, 4);
+            g.setColor(CIAN);
+            g.setStroke(new BasicStroke(3f));
+            g.drawLine(25, 27, 49, 27);
+            g.drawLine(40, 18, 49, 27);
+            g.drawLine(40, 36, 49, 27);
+        }
     }
 
     static void fila(JPanel panel, JComponent elemento, int espacioSuperior) {

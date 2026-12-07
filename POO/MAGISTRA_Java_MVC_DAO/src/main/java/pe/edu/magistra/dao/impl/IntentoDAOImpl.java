@@ -2,14 +2,19 @@ package pe.edu.magistra.dao.impl;
 
 import pe.edu.magistra.dao.IntentoDAO;
 import pe.edu.magistra.model.*;
-import pe.edu.magistra.util.ConexionBD;
+import pe.edu.magistra.util.Jdbc;
 import java.sql.*;
 import java.util.*;
 
 public class IntentoDAOImpl implements IntentoDAO {
+    private final Jdbc jdbc;
+
+    public IntentoDAOImpl() { this(new Jdbc()); }
+    public IntentoDAOImpl(Jdbc jdbc) { this.jdbc = jdbc; }
+
 
     public long guardarCompleto(IntentoPractica i, List<RespuestaUsuario> rs, Resultado res) throws Exception {
-        Connection c = ConexionBD.getConexion();
+        Connection c = jdbc.abrir();
         try {
             c.setAutoCommit(false);
             long id;
@@ -66,7 +71,7 @@ public class IntentoDAOImpl implements IntentoDAO {
     public List<IntentoPractica> listarPorUsuario(int u) throws Exception {
         List<IntentoPractica> l = new ArrayList<>();
         String q = "SELECT * FROM intentos_practica WHERE id_usuario=? AND estado='FINALIZADO' ORDER BY fecha_inicio DESC";
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement(q)) {
+        try (Connection c = jdbc.abrir(); PreparedStatement p = c.prepareStatement(q)) {
             p.setInt(1, u);
             try (ResultSet r = p.executeQuery()) {
                 while (r.next()) {
@@ -86,7 +91,7 @@ public class IntentoDAOImpl implements IntentoDAO {
     }
 
     public Optional<Resultado> resultadoDe(long id) throws Exception {
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement("SELECT * FROM resultados WHERE id_intento=?")) {
+        try (Connection c = jdbc.abrir(); PreparedStatement p = c.prepareStatement("SELECT * FROM resultados WHERE id_intento=?")) {
             p.setLong(1, id);
             try (ResultSet r = p.executeQuery()) {
                 if (!r.next()) {
@@ -107,7 +112,7 @@ public class IntentoDAOImpl implements IntentoDAO {
     }
 
     public String nombreTemaDe(long id) throws Exception {
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement("SELECT t.nombre FROM intentos_practica i JOIN temas t ON t.id_tema=i.id_tema WHERE i.id_intento=?")) {
+        try (Connection c = jdbc.abrir(); PreparedStatement p = c.prepareStatement("SELECT t.nombre FROM intentos_practica i JOIN temas t ON t.id_tema=i.id_tema WHERE i.id_intento=?")) {
             p.setLong(1, id);
             try (ResultSet r = p.executeQuery()) {
                 return r.next() ? r.getString(1) : "";

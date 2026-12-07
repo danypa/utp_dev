@@ -7,6 +7,14 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
 final class Aviso extends JDialog {
+    private boolean aceptado;
+
+    static boolean confirmar(Window propietario, String titulo, String mensaje) {
+        Aviso aviso = new Aviso(propietario, Tipo.ATENCION, titulo, mensaje, true);
+        aviso.setLocationRelativeTo(propietario);
+        aviso.setVisible(true);
+        return aviso.aceptado;
+    }
 
     enum Tipo {
         ATENCION("Aviso", "!", new Color(0x855114), new Color(0xFFF1DF)),
@@ -38,6 +46,10 @@ final class Aviso extends JDialog {
     }
 
     Aviso(Window propietario, Tipo tipo, String titulo, String mensaje) {
+        this(propietario, tipo, titulo, mensaje, false);
+    }
+
+    private Aviso(Window propietario, Tipo tipo, String titulo, String mensaje, boolean confirmar) {
         super(propietario, "MAGISTRA · " + titulo, ModalityType.APPLICATION_MODAL);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(false);
@@ -58,10 +70,15 @@ final class Aviso extends JDialog {
         fila.add(textos, BorderLayout.CENTER);
         cuerpo.add(fila, BorderLayout.CENTER);
 
-        JButton aceptar = UI.boton("Aceptar", UI.Estilo.PRINCIPAL);
+        JButton aceptar = UI.boton(confirmar ? "Confirmar" : "Aceptar", UI.Estilo.PRINCIPAL);
         aceptar.setBorder(UI.margen(9, 24, 9, 24));
-        aceptar.addActionListener(e -> dispose());
+        aceptar.addActionListener(e -> { aceptado = true; dispose(); });
         JPanel acciones = UI.panel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
+        if (confirmar) {
+            JButton cancelar = UI.boton("Cancelar", UI.Estilo.SECUNDARIA);
+            cancelar.addActionListener(e -> dispose());
+            acciones.add(cancelar);
+        }
         acciones.add(aceptar);
         cuerpo.add(acciones, BorderLayout.SOUTH);
 

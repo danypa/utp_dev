@@ -6,6 +6,7 @@ import pe.edu.magistra.model.Categoria;
 import pe.edu.magistra.model.Progreso;
 import pe.edu.magistra.model.Tema;
 import pe.edu.magistra.util.Session;
+import pe.edu.magistra.util.Jdbc;
 
 import javax.swing.*;
 import java.awt.*;
@@ -18,6 +19,7 @@ import java.util.Map;
 
 public class DashboardView extends JFrame {
 
+    private final Jdbc jdbc;
     private final AuthController auth;
     private final DashboardController dashboard;
     private final ProgresoController progreso;
@@ -27,10 +29,19 @@ public class DashboardView extends JFrame {
     private JButton activo;
 
     public DashboardView(AuthController auth, DashboardController dashboard) {
-        this(auth, dashboard, new ProgresoController(new ProgresoDAOImpl()));
+        this(auth, dashboard, new Jdbc());
+    }
+
+    DashboardView(AuthController auth, DashboardController dashboard, Jdbc jdbc) {
+        this(auth, dashboard, new ProgresoController(new ProgresoDAOImpl(jdbc)), jdbc);
     }
 
     DashboardView(AuthController auth, DashboardController dashboard, ProgresoController progreso) {
+        this(auth, dashboard, progreso, new Jdbc());
+    }
+
+    private DashboardView(AuthController auth, DashboardController dashboard, ProgresoController progreso, Jdbc jdbc) {
+        this.jdbc = jdbc;
         this.auth = auth;
         this.dashboard = dashboard;
         this.progreso = progreso;
@@ -65,18 +76,13 @@ public class DashboardView extends JFrame {
         } catch (Exception e) {
             UI.error(this, "No se pudieron cargar las categorías", e);
         }
-        agregarEnlace(enlaces, "Historial",
-                () -> new HistorialView(this, new HistorialController(new IntentoDAOImpl())).setVisible(true));
-        agregarEnlace(enlaces, "Progreso", () -> new ProgresoView(this, progreso).setVisible(true));
-        agregarEnlace(enlaces, "Recursos",
-                () -> new RecursosView(this, new RecursoController(new RecursoDAOImpl())).setVisible(true));
+        agregarEnlace(enlaces, "Historial", this::abrirHistorial);
+        agregarEnlace(enlaces, "Progreso", this::abrirProgreso);
+        agregarEnlace(enlaces, "Recursos", this::abrirRecursos);
+        agregarEnlace(enlaces, "Cambiar contraseña", this::cambiarClave);
         JButton salir = botonMenu("Cerrar sesión");
         salir.setForeground(new Color(0xFFDFCE));
-        salir.addActionListener(e -> {
-            auth.logout();
-            dispose();
-            new LoginView(auth).setVisible(true);
-        });
+        salir.addActionListener(e -> cerrarSesion());
         UI.fila(enlaces, salir, 6);
         barra.add(UI.desplazar(enlaces), BorderLayout.CENTER);
         return barra;
@@ -94,6 +100,28 @@ public class DashboardView extends JFrame {
         JButton boton = botonMenu(nombre);
         boton.addActionListener(e -> accion.run());
         UI.fila(enlaces, boton, 4);
+    }
+
+    private void abrirHistorial() {
+        new HistorialView(this, new HistorialController(new IntentoDAOImpl(jdbc))).setVisible(true);
+    }
+
+    private void abrirProgreso() {
+        new ProgresoView(this, progreso).setVisible(true);
+    }
+
+    private void abrirRecursos() {
+        new RecursosView(this, new RecursoController(new RecursoDAOImpl(jdbc))).setVisible(true);
+    }
+
+    private void cambiarClave() {
+        new CambiarContrasenaView(this, auth).abrir();
+    }
+
+    private void cerrarSesion() {
+        auth.logout();
+        dispose();
+        new LoginView(auth, jdbc).setVisible(true);
     }
 
     private void mostrar(JComponent pagina, JButton enlace) {
@@ -116,21 +144,35 @@ public class DashboardView extends JFrame {
     }
 
     private void mostrarInicio() {
-        JPanel secciones = UI.panel(new GridBagLayout());
-        UI.fila(secciones, cabecera("¿Qué deseas practicar hoy?", "Selecciona una categoría y el tema de tu próxima práctica."), 0);
-        JPanel tarjetas = UI.panel(new GridLayout(0, accesos.size() == 1 ? 1 : 2, 18, 14));
+        JPanel secciones = UI.panel(new BorderLayout(0, 18));
+        secciones.add(cabecera("¿Qué deseas practicar hoy?", "Selecciona una opción para continuar."), BorderLayout.NORTH);
+        JPanel tarjetas = UI.panel(new GridLayout(0, 3, 14, 14));
         for (Map.Entry<Categoria, JButton> entrada : accesos.entrySet()) {
             Categoria categoria = entrada.getKey();
             JButton tarjeta = tarjetaCategoria(categoria);
             tarjeta.addActionListener(e -> mostrarTemas(categoria, entrada.getValue()));
             tarjetas.add(tarjeta);
         }
+        JButton historial = UI.dashboardButton("Historial", UI.iconoDashboard(UI.IconoDashboard.HISTORIAL));
+        historial.addActionListener(e -> abrirHistorial());
+        tarjetas.add(historial);
+        JButton progreso = UI.dashboardButton("Progreso", UI.iconoDashboard(UI.IconoDashboard.PROGRESO));
+        progreso.addActionListener(e -> abrirProgreso());
+        tarjetas.add(progreso);
+        JButton recursos = UI.dashboardButton("Recursos", UI.iconoDashboard(UI.IconoDashboard.RECURSOS));
+        recursos.addActionListener(e -> abrirRecursos());
+        tarjetas.add(recursos);
+        JButton cambiarClaveTile = UI.dashboardButton("Cambiar contraseña", UI.iconoDashboard(UI.IconoDashboard.CLAVE));
+        cambiarClaveTile.addActionListener(e -> cambiarClave());
+        tarjetas.add(cambiarClaveTile);
+        JButton cerrarSesionTile = UI.dashboardButton("Cerrar sesión", UI.iconoDashboard(UI.IconoDashboard.SALIR));
+        cerrarSesionTile.addActionListener(e -> cerrarSesion());
+        tarjetas.add(cerrarSesionTile);
         if (accesos.isEmpty()) {
-            UI.fila(secciones, UI.texto("No hay categorías disponibles.", 14, Font.PLAIN, UI.SECUNDARIO), 30);
-        } else {
-            UI.fila(secciones, tarjetas, 32);
+            tarjetas.add(UI.texto("No hay categorías disponibles.", 14, Font.PLAIN, UI.SECUNDARIO));
         }
-        UI.fila(secciones, resumenProgreso(), 24);
+        secciones.add(tarjetas, BorderLayout.CENTER);
+        secciones.add(resumenProgreso(), BorderLayout.SOUTH);
         mostrar(UI.desplazar(secciones), inicio);
     }
 
@@ -143,23 +185,10 @@ public class DashboardView extends JFrame {
     }
 
     private JButton tarjetaCategoria(Categoria categoria) {
-        JButton tarjeta = UI.boton("", UI.Estilo.TARJETA);
-        tarjeta.setLayout(new BorderLayout(0, 10));
-        tarjeta.setBorder(UI.margen(16, 18, 14, 18));
+        JButton tarjeta = UI.dashboardButton(nombreCategoria(categoria),
+                UI.iconoDashboard(UI.IconoDashboard.PRACTICAR));
         tarjeta.getAccessibleContext().setAccessibleName("Ver temas de " + categoria.getNombre());
-
-        JPanel etiqueta = UI.superficie(new BorderLayout(), UI.AZUL_CLARO, null, 12);
-        etiqueta.setBorder(UI.margen(5, 10, 5, 10));
-        etiqueta.add(UI.texto("CATEGORÍA", 11, Font.BOLD, UI.AZUL));
-        JPanel filaEtiqueta = UI.panel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        filaEtiqueta.add(etiqueta);
-
-        JPanel datos = UI.panel(new GridBagLayout());
-        UI.fila(datos, filaEtiqueta, 0);
-        UI.fila(datos, UI.parrafo(nombreCategoria(categoria).toUpperCase(Locale.ROOT), 16, Font.BOLD, UI.TINTA), 14);
-        UI.fila(datos, UI.parrafo(categoria.getDescripcion(), 12, Font.PLAIN, UI.SECUNDARIO), 6);
-        tarjeta.add(datos, BorderLayout.NORTH);
-        tarjeta.add(UI.parrafo("Ver temas disponibles  →", 13, Font.BOLD, UI.AZUL), BorderLayout.SOUTH);
+        tarjeta.setToolTipText(categoria.getDescripcion());
         return tarjeta;
     }
 
@@ -196,24 +225,19 @@ public class DashboardView extends JFrame {
     private void mostrarTemas(Categoria categoria, JButton enlace) {
         JPanel pagina = UI.panel(new BorderLayout(0, 22));
         pagina.add(cabecera(nombreCategoria(categoria), "Elige un tema para iniciar tu práctica."), BorderLayout.NORTH);
-        JPanel temas = UI.panel(new GridBagLayout());
+        JPanel temas = UI.panel(new GridLayout(0, 3, 14, 14));
         try {
             List<Tema> disponibles = dashboard.temas(categoria.getIdCategoria());
             for (Tema tema : disponibles) {
-                JButton tarjeta = UI.boton("", UI.Estilo.TARJETA);
-                tarjeta.setBorder(UI.margen(16, 18, 16, 18));
-                tarjeta.setLayout(new BorderLayout(16, 0));
+                JButton tarjeta = UI.dashboardButton(tema.getNombre(),
+                        UI.iconoDashboard(UI.IconoDashboard.TEMA));
                 tarjeta.getAccessibleContext().setAccessibleName("Practicar " + tema.getNombre());
-                JPanel detalle = UI.panel(new GridBagLayout());
-                UI.fila(detalle, UI.parrafo(tema.getNombre(), 16, Font.BOLD, UI.TINTA), 0);
-                UI.fila(detalle, UI.parrafo(tema.getDescripcion(), 13, Font.PLAIN, UI.SECUNDARIO), 5);
-                tarjeta.add(detalle, BorderLayout.CENTER);
-                tarjeta.add(UI.texto("Practicar  →", 14, Font.BOLD, UI.AZUL), BorderLayout.EAST);
+                tarjeta.setToolTipText(tema.getDescripcion());
                 tarjeta.addActionListener(e -> practicar(tema));
-                UI.fila(temas, tarjeta, temas.getComponentCount() == 0 ? 0 : 10);
+                temas.add(tarjeta);
             }
             if (disponibles.isEmpty()) {
-                UI.fila(temas, UI.texto("Aún no hay temas disponibles.", 14, Font.PLAIN, UI.SECUNDARIO), 0);
+                temas.add(UI.texto("Aún no hay temas disponibles.", 14, Font.PLAIN, UI.SECUNDARIO));
             }
         } catch (Exception e) {
             UI.error(this, "No se pudieron cargar los temas", e);
@@ -224,7 +248,7 @@ public class DashboardView extends JFrame {
     }
 
     private void practicar(Tema tema) {
-        PracticaController practica = new PracticaController(new PreguntaDAOImpl(), new IntentoDAOImpl(), new ProgresoDAOImpl());
+        PracticaController practica = new PracticaController(new PreguntaDAOImpl(jdbc), new IntentoDAOImpl(jdbc), new ProgresoDAOImpl(jdbc));
         PracticaView ventana = new PracticaView(this, practica, tema);
         ventana.addWindowListener(new WindowAdapter() {
             @Override

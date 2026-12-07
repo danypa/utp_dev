@@ -29,4 +29,31 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <profile>
+      <id>pruebas-administracion</id>
+      <activation><property><name>magistra.pruebas</name></property></activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>reglas-administracion</id>
+                <phase>integration-test</phase>
+                <goals><goal>java</goal></goals>
+                <configuration>
+                  <mainClass>pe.edu.magistra.AdministracionIT</mainClass>
+                  <classpathScope>test</classpathScope>
+                  <arguments><argument>${magistra.pruebas}</argument></arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

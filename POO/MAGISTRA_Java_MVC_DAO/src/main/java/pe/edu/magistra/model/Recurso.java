@@ -13,6 +13,10 @@ public class Recurso implements Serializable {
     private String titulo, descripcion, tipo, url;
     private boolean estado;
 
+    public int getIdRecurso() { return idRecurso; }
+    public Integer getIdCategoria() { return idCategoria; }
+    public boolean isEstado() { return estado; }
+
     public Recurso(int id, Integer c, String t, String d, String ti, String u, boolean e) {
         idRecurso = id;
         idCategoria = c;

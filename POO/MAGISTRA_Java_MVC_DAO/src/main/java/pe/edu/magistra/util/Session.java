@@ -1,27 +1,13 @@
 package pe.edu.magistra.util;
 
-import pe.edu.magistra.model.Postulante;
+import pe.edu.magistra.model.Usuario;
 
 public final class Session {
+    private static Usuario usuario;
 
-    private static Postulante usuario;
-
-    private Session() {
-    }
-
-    public static void iniciar(Postulante u) {
-        usuario = u;
-    }
-
-    public static Postulante get() {
-        return usuario;
-    }
-
-    public static void cerrar() {
-        usuario = null;
-    }
-
-    public static boolean activa() {
-        return usuario != null;
-    }
+    private Session() {}
+    public static void iniciar(Usuario actual) { usuario = actual; }
+    public static Usuario get() { return usuario; }
+    public static void cerrar() { usuario = null; }
+    public static boolean activa() { return usuario != null; }
 }

@@ -1,6 +1,9 @@
 package pe.edu.magistra.view;
 
 import pe.edu.magistra.controller.AuthController;
+import pe.edu.magistra.model.RolUsuario;
+import pe.edu.magistra.model.Usuario;
+import pe.edu.magistra.util.Jdbc;
 import pe.edu.magistra.controller.DashboardController;
 import pe.edu.magistra.dao.impl.CategoriaDAOImpl;
 import pe.edu.magistra.dao.impl.TemaDAOImpl;
@@ -12,11 +15,15 @@ import java.awt.event.WindowEvent;
 
 public class LoginView extends JFrame {
 
+    private final Jdbc jdbc;
     private final AuthController auth;
     private final JTextField correo = new JTextField(24);
     private final JPasswordField contrasena = new JPasswordField(24);
 
-    public LoginView(AuthController auth) {
+    public LoginView(AuthController auth) { this(auth, new Jdbc()); }
+
+    LoginView(AuthController auth, Jdbc jdbc) {
+        this.jdbc = jdbc;
         this.auth = auth;
         UI.base(this, "MAGISTRA · Iniciar sesión", 720, 422);
         setMinimumSize(new Dimension(550, 390));
@@ -47,7 +54,7 @@ public class LoginView extends JFrame {
         formulario.setFocusTraversalPolicyProvider(true);
         formulario.setFocusTraversalPolicy(new LayoutFocusTraversalPolicy());
         UI.fila(formulario, UI.texto("Accede a tu cuenta", 22, Font.BOLD, UI.TINTA), 0);
-        UI.fila(formulario, UI.campo("Correo electrónico", correo), 20);
+        UI.fila(formulario, UI.campo("Usuario o correo", correo), 20);
         UI.fila(formulario, UI.campo("Contraseña", contrasena), 14);
         UI.fila(formulario, ingresar, 20);
         return formulario;
@@ -59,9 +66,14 @@ public class LoginView extends JFrame {
 
     private void login() {
         try {
-            auth.login(correo.getText(), new String(contrasena.getPassword()));
-            DashboardController dashboard = new DashboardController(new CategoriaDAOImpl(), new TemaDAOImpl());
-            DashboardView panel = new DashboardView(auth, dashboard);
+            Usuario usuario = auth.login(correo.getText(), new String(contrasena.getPassword()));
+            JFrame panel;
+            if (usuario.getRol() == RolUsuario.ADMIN) {
+                panel = new PanelAdminView(auth, jdbc);
+            } else {
+                DashboardController dashboard = new DashboardController(new CategoriaDAOImpl(jdbc), new TemaDAOImpl(jdbc));
+                panel = new DashboardView(auth, dashboard, jdbc);
+            }
             panel.setLocationRelativeTo(this);
             panel.setVisible(true);
             dispose();

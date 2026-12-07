@@ -2,44 +2,54 @@ package pe.edu.magistra.dao.impl;
 
 import pe.edu.magistra.dao.CategoriaDAO;
 import pe.edu.magistra.model.Categoria;
-import pe.edu.magistra.util.ConexionBD;
+import pe.edu.magistra.util.Jdbc;
 import java.sql.*;
 import java.util.*;
 
 public class CategoriaDAOImpl implements CategoriaDAO {
+    private static final String SELECT = "SELECT id_categoria,nombre,descripcion,estado FROM categorias";
+    private final Jdbc jdbc;
 
-    private Categoria m(ResultSet r) throws SQLException {
-        return new Categoria(r.getInt(1), r.getString(2), r.getString(3), r.getBoolean(4));
+    public CategoriaDAOImpl() { this(new Jdbc()); }
+    public CategoriaDAOImpl(Jdbc jdbc) { this.jdbc = jdbc; }
+
+    private static Categoria mapear(ResultSet fila) throws SQLException {
+        return new Categoria(fila.getInt("id_categoria"), fila.getString("nombre"),
+                fila.getString("descripcion"), fila.getBoolean("estado"));
     }
 
-    public List<Categoria> listar() throws Exception {
-        List<Categoria> l = new ArrayList<>();
-        try (Connection c = ConexionBD.getConexion(); Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT id_categoria,nombre,descripcion,estado FROM categorias WHERE estado=1 ORDER BY nombre")) {
-            while (r.next()) {
-                l.add(m(r));
-            }
-        }
-        return l;
+    @Override
+    public List<Categoria> listar() throws SQLException {
+        return jdbc.listar(SELECT + " WHERE estado=1 ORDER BY nombre", CategoriaDAOImpl::mapear);
     }
 
-    public Optional<Categoria> buscarPorId(long id) throws Exception {
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement("SELECT id_categoria,nombre,descripcion,estado FROM categorias WHERE id_categoria=?")) {
-            p.setLong(1, id);
-            try (ResultSet r = p.executeQuery()) {
-                return r.next() ? Optional.of(m(r)) : Optional.empty();
-            }
-        }
+    @Override
+    public List<Categoria> listarAdministracion() throws SQLException {
+        return jdbc.listar(SELECT + " ORDER BY nombre", CategoriaDAOImpl::mapear);
     }
 
-    public boolean insertar(Categoria o) {
-        throw new UnsupportedOperationException();
+    @Override
+    public Optional<Categoria> buscarPorId(long id) throws SQLException {
+        return jdbc.uno(SELECT + " WHERE id_categoria=?", CategoriaDAOImpl::mapear, id);
     }
 
-    public boolean actualizar(Categoria o) {
-        throw new UnsupportedOperationException();
+    @Override
+    public boolean insertar(Categoria categoria) throws SQLException {
+        return jdbc.ejecutar("INSERT INTO categorias(nombre,descripcion) VALUES(?,?)",
+                categoria.getNombre(), categoria.getDescripcion());
     }
 
-    public boolean eliminar(long id) {
-        throw new UnsupportedOperationException();
+    @Override
+    public boolean actualizar(Categoria categoria) throws SQLException {
+        return jdbc.ejecutar("UPDATE categorias SET nombre=?,descripcion=? WHERE id_categoria=?",
+                categoria.getNombre(), categoria.getDescripcion(), categoria.getIdCategoria());
     }
+
+    @Override
+    public boolean cambiarEstado(long id, boolean activo) throws SQLException {
+        return jdbc.ejecutar("UPDATE categorias SET estado=? WHERE id_categoria=?", activo, id);
+    }
+
+    @Override
+    public boolean eliminar(long id) throws SQLException { return cambiarEstado(id, false); }
 }

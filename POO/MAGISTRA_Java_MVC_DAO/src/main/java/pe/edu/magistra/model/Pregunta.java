@@ -12,6 +12,8 @@ public abstract class Pregunta implements Serializable {
     protected int idPregunta, idTema;
     protected String enunciado, explicacion, dificultad;
     protected boolean estado;
+
+    public boolean isEstado() { return estado; }
     protected List<Alternativa> alternativas = new ArrayList<>();
 
     public int getIdPregunta() {

@@ -14,6 +14,15 @@ public abstract class Usuario implements Serializable {
     protected transient String passwordHash;
     protected LocalDateTime fechaRegistro;
     protected boolean estado;
+    private String nombreUsuario;
+    private boolean claveInicial;
+
+    public abstract RolUsuario getRol();
+
+    public String getNombreUsuario() { return nombreUsuario; }
+    public void setNombreUsuario(String valor) { nombreUsuario = valor; }
+    public boolean isClaveInicial() { return claveInicial; }
+    public void setClaveInicial(boolean valor) { claveInicial = valor; }
 
     public Usuario() {
     }

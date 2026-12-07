@@ -10,6 +10,9 @@ public class Postulante extends Usuario {
 
     private String especialidad, region;
 
+    @Override
+    public RolUsuario getRol() { return RolUsuario.POSTULANTE; }
+
     public Postulante() {
     }
 

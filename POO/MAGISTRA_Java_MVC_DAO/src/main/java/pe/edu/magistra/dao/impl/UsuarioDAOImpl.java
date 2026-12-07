@@ -1,74 +1,114 @@
 package pe.edu.magistra.dao.impl;
 
 import pe.edu.magistra.dao.UsuarioDAO;
-import pe.edu.magistra.model.Postulante;
-import pe.edu.magistra.util.ConexionBD;
+import pe.edu.magistra.model.*;
+import pe.edu.magistra.util.Jdbc;
+import pe.edu.magistra.util.Session;
 import java.sql.*;
-import java.util.*;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
 public class UsuarioDAOImpl implements UsuarioDAO {
+    private static final String PERFIL = "id_usuario,nombres,apellidos,correo,nombre_usuario,rol,"
+            + "clave_inicial,especialidad,region,fecha_registro,estado";
+    private final Jdbc jdbc;
 
-    private Postulante map(ResultSet r) throws SQLException {
-        return new Postulante(r.getInt("id_usuario"), r.getString("nombres"), r.getString("apellidos"), r.getString("correo"), r.getString("password_hash"), r.getString("especialidad"), r.getString("region"), r.getTimestamp("fecha_registro").toLocalDateTime(), r.getBoolean("estado"));
-    }
+    public UsuarioDAOImpl() { this(new Jdbc()); }
+    public UsuarioDAOImpl(Jdbc jdbc) { this.jdbc = jdbc; }
 
-    public boolean insertar(Postulante u) throws Exception {
-        String s = "INSERT INTO usuarios(nombres,apellidos,correo,password_hash,especialidad,region) VALUES(?,?,?,?,?,?)";
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement(s)) {
-            p.setString(1, u.getNombres());
-            p.setString(2, u.getApellidos());
-            p.setString(3, u.getCorreo());
-            p.setString(4, u.getPasswordHash());
-            p.setString(5, u.getEspecialidad());
-            p.setString(6, u.getRegion());
-            return p.executeUpdate() == 1;
+    private static Usuario perfil(ResultSet fila) throws SQLException {
+        int id = fila.getInt("id_usuario");
+        String nombres = fila.getString("nombres");
+        String apellidos = fila.getString("apellidos");
+        String correo = fila.getString("correo");
+        LocalDateTime fecha = fila.getTimestamp("fecha_registro").toLocalDateTime();
+        boolean activo = fila.getBoolean("estado");
+        Usuario usuario;
+        if (RolUsuario.valueOf(fila.getString("rol")) == RolUsuario.ADMIN) {
+            usuario = new Administrador(id, nombres, apellidos, correo, null, fecha, activo);
+        } else {
+            usuario = new Postulante(id, nombres, apellidos, correo, null, fila.getString("especialidad"),
+                    fila.getString("region"), fecha, activo);
         }
+        usuario.setNombreUsuario(fila.getString("nombre_usuario"));
+        usuario.setClaveInicial(fila.getBoolean("clave_inicial"));
+        return usuario;
     }
 
-    public Optional<Postulante> buscarPorCorreo(String correo) throws Exception {
-        String s = "SELECT * FROM usuarios WHERE correo=? AND estado=1";
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement(s)) {
-            p.setString(1, correo);
-            try (ResultSet r = p.executeQuery()) {
-                return r.next() ? Optional.of(map(r)) : Optional.empty();
+    public Optional<Usuario> buscarActivoPorIdentificador(String identificador) throws SQLException {
+        String sql = "SELECT " + PERFIL + ",password_hash FROM usuarios WHERE estado=1 AND (correo=? OR nombre_usuario=?)";
+        return jdbc.uno(sql, fila -> {
+            Usuario usuario = perfil(fila);
+            usuario.setPasswordHash(fila.getString("password_hash"));
+            return usuario;
+        }, identificador, identificador);
+    }
+
+    public boolean administradorActivo(int id) throws SQLException {
+        return jdbc.uno("SELECT 1 FROM usuarios WHERE id_usuario=? AND estado=1 AND rol='ADMIN'",
+                fila -> true, id).isPresent();
+    }
+
+    public boolean existeCorreo(String correo, int excluirId) throws SQLException {
+        return jdbc.uno("SELECT 1 FROM usuarios WHERE (correo=? OR nombre_usuario=?) AND id_usuario<>?",
+                fila -> true, correo, correo, excluirId).isPresent();
+    }
+
+    public Optional<Usuario> buscarPorId(long id) throws SQLException {
+        return jdbc.uno("SELECT " + PERFIL + " FROM usuarios WHERE id_usuario=?", UsuarioDAOImpl::perfil, id);
+    }
+
+    public List<Usuario> listar() throws SQLException {
+        return buscar("", null);
+    }
+
+    public List<Usuario> buscar(String texto, Boolean activo) throws SQLException {
+        String sql = "SELECT " + PERFIL + " FROM usuarios WHERE (? IS NULL OR estado=?) "
+                + "AND CONCAT_WS(' ',nombres,apellidos,nombre_usuario,correo) LIKE ? ESCAPE '!' "
+                + "ORDER BY apellidos,nombres,id_usuario";
+        return jdbc.listar(sql, UsuarioDAOImpl::perfil, activo, activo, Jdbc.contiene(texto));
+    }
+
+    public boolean insertar(Usuario usuario) throws SQLException {
+        if (!(usuario instanceof Postulante postulante)) {
+            throw new IllegalArgumentException("El alta de usuarios crea cuentas de postulante.");
+        }
+        return jdbc.ejecutar("INSERT INTO usuarios(nombres,apellidos,correo,password_hash,especialidad,region) VALUES(?,?,?,?,?,?)",
+                usuario.getNombres(), usuario.getApellidos(), usuario.getCorreo(), usuario.getPasswordHash(),
+                postulante.getEspecialidad(), postulante.getRegion());
+    }
+
+    public boolean actualizar(Usuario usuario) throws SQLException {
+        Postulante postulante = usuario instanceof Postulante p ? p : null;
+        return jdbc.ejecutar("UPDATE usuarios SET nombres=?,apellidos=?,correo=?,especialidad=?,region=? WHERE id_usuario=?",
+                usuario.getNombres(), usuario.getApellidos(), usuario.getCorreo(),
+                postulante == null ? null : postulante.getEspecialidad(),
+                postulante == null ? null : postulante.getRegion(), usuario.getIdUsuario());
+    }
+
+    public boolean cambiarClave(int id, String hashAnterior, String hashNuevo) throws SQLException {
+        return jdbc.ejecutar("UPDATE usuarios SET password_hash=?,clave_inicial=0 WHERE id_usuario=? "
+                + "AND estado=1 AND BINARY password_hash=BINARY ?",
+                hashNuevo, id, hashAnterior);
+    }
+
+    public boolean cambiarEstado(int administrador, int id, boolean activo) throws SQLException {
+        return jdbc.transaccion(conexion -> {
+            List<Integer> activos = Jdbc.listar(conexion, "SELECT id_usuario FROM usuarios WHERE rol='ADMIN' "
+                    + "AND estado=1 ORDER BY id_usuario FOR UPDATE", fila -> fila.getInt(1));
+            if (!activos.contains(administrador)) {
+                throw new SecurityException("Se requiere una cuenta administrativa activa.");
             }
-        }
-    }
-
-    public Optional<Postulante> buscarPorId(long id) throws Exception {
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement("SELECT * FROM usuarios WHERE id_usuario=?")) {
-            p.setLong(1, id);
-            try (ResultSet r = p.executeQuery()) {
-                return r.next() ? Optional.of(map(r)) : Optional.empty();
+            if (!activo && (administrador == id || (activos.size() == 1 && activos.contains(id)))) {
+                throw new IllegalArgumentException("Debes conservar activa tu cuenta de administrador.");
             }
-        }
+            return Jdbc.ejecutar(conexion, "UPDATE usuarios SET estado=? WHERE id_usuario=?", activo, id) == 1;
+        });
     }
 
-    public List<Postulante> listar() throws Exception {
-        List<Postulante> l = new ArrayList<>();
-        try (Connection c = ConexionBD.getConexion(); Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT * FROM usuarios")) {
-            while (r.next()) {
-                l.add(map(r));
-            }
-        }
-        return l;
-    }
-
-    public boolean actualizar(Postulante u) throws Exception {
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement("UPDATE usuarios SET nombres=?,apellidos=?,especialidad=?,region=? WHERE id_usuario=?")) {
-            p.setString(1, u.getNombres());
-            p.setString(2, u.getApellidos());
-            p.setString(3, u.getEspecialidad());
-            p.setString(4, u.getRegion());
-            p.setInt(5, u.getIdUsuario());
-            return p.executeUpdate() == 1;
-        }
-    }
-
-    public boolean eliminar(long id) throws Exception {
-        try (Connection c = ConexionBD.getConexion(); PreparedStatement p = c.prepareStatement("UPDATE usuarios SET estado=0 WHERE id_usuario=?")) {
-            p.setLong(1, id);
-            return p.executeUpdate() == 1;
-        }
+    public boolean eliminar(long id) throws SQLException {
+        if (!Session.activa()) throw new SecurityException("Inicia sesión como administrador.");
+        return cambiarEstado(Session.get().getIdUsuario(), Math.toIntExact(id), false);
     }
 }
