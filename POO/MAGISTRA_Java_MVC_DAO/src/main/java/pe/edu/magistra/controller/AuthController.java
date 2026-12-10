@@ -70,7 +70,7 @@ public class AuthController {
         return usuario.getIdUsuario();
     }
 
-    private static void validarClaveNueva(String clave) {
+    static void validarClaveNueva(String clave) {
         if (clave == null || clave.length() < 6) throw new IllegalArgumentException("Usa una contraseña de al menos 6 caracteres.");
     }
 

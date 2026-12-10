@@ -53,6 +53,14 @@ final class EditorPreguntaView extends FormularioAdmin {
             dibujarOpciones();
             opciones.get(opciones.size() - 1).texto().requestFocusInWindow();
         })));
+        if (pregunta != null && !pregunta.isEstado()) {
+            agregarAccion("Activar pregunta", () -> {
+                if (!Aviso.confirmar(this, "Activar pregunta", "¿Activar esta pregunta?")) return false;
+                banco.cambiarEstadoPregunta(original, true);
+                Aviso.exito(this, "Pregunta reactivada", "La pregunta fue reactivada correctamente.");
+                return true;
+            });
+        }
     }
 
     private void llenarTemas(List<Tema> temas, Integer seleccionado) {

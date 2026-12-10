@@ -114,6 +114,11 @@ public final class AdministracionIT {
         comprobar(cuentas.buscar("admin", null).stream().anyMatch(u -> u.getIdUsuario() == idAdmin), "Búsqueda por usuario");
         cuentas.editar(idUsuario, "Nombre editado", marca, correo, "Matemáticas", "Piura");
         comprobar(((Postulante) usuarios.buscarPorId(idUsuario).orElseThrow()).getRegion().equals("Piura"), "Edición por ID");
+        rechaza(IllegalArgumentException.class, "Longitud de contraseña administrativa", () -> cuentas.editar(
+                idUsuario, "Nombre editado", marca, correo, "Matemáticas", "Piura", "abc", "abc"));
+        cuentas.editar(idUsuario, "Nombre editado", marca, correo, "Matemáticas", "Piura", "secreto2", "secreto2");
+        comprobar(auth.login(correo, "secreto2") instanceof Postulante, "Administrador puede actualizar contraseña");
+        auth.login("admin", claveAdmin);
         cuentas.cambiarEstado(idUsuario, false);
         comprobar(cuentas.buscar(correo, false).size() == 1 && cuentas.buscar(correo, true).isEmpty(), "Filtros por estado");
         rechaza(IllegalArgumentException.class, "Correo inactivo reservado", () -> auth.registrar("Otro", marca, correo, "secreto2", "", ""));
@@ -122,13 +127,13 @@ public final class AdministracionIT {
         rechaza(SecurityException.class, "Sesión cerrada", () -> cuentas.buscar("", null));
         auth.login("admin", claveAdmin);
         cuentas.cambiarEstado(idUsuario, true);
-        comprobar(auth.login(correo, "secreto1") instanceof Postulante, "Reactivación con clave original");
+        comprobar(auth.login(correo, "secreto2") instanceof Postulante, "Reactivación con clave administrada");
         rechaza(SecurityException.class, "Postulante no administra cuentas", () -> cuentas.crear("A", "B", "x", "secreto2", "", ""));
         rechaza(SecurityException.class, "Postulante no administra el banco", () -> banco.guardarCategoria(0, marca, ""));
         rechaza(SecurityException.class, "Postulante no administra recursos", () -> materiales.cambiarEstado(1, false));
-        auth.cambiarMiContrasena("secreto1", "secreto2", "secreto2");
-        comprobar(auth.login(correo, "secreto2") instanceof Postulante, "Postulante cambia su contraseña");
-        auth.cambiarMiContrasena("secreto2", "secreto1", "secreto1");
+        auth.cambiarMiContrasena("secreto2", "secreto3", "secreto3");
+        comprobar(auth.login(correo, "secreto3") instanceof Postulante, "Postulante cambia su contraseña");
+        auth.cambiarMiContrasena("secreto3", "secreto1", "secreto1");
         auth.login("admin", claveAdmin);
         System.out.println("OK CRUD, búsqueda, baja, reactivación y separación de roles");
     }

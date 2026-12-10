@@ -45,6 +45,10 @@ final class Aviso extends JDialog {
         aviso.setVisible(true);
     }
 
+    static void exito(Component origen, String titulo, String mensaje) {
+        mostrar(origen, Tipo.EXITO, titulo, mensaje);
+    }
+
     Aviso(Window propietario, Tipo tipo, String titulo, String mensaje) {
         this(propietario, tipo, titulo, mensaje, false);
     }

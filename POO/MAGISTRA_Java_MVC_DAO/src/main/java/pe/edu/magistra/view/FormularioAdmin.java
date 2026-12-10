@@ -5,9 +5,13 @@ import java.awt.event.KeyEvent;
 import javax.swing.*;
 
 class FormularioAdmin extends JDialog {
+    @FunctionalInterface
+    interface AccionEstado { boolean ejecutar() throws Exception; }
+
     private final JPanel campos = UI.panel(new GridBagLayout());
     private final JPanel botones = UI.panel(new FlowLayout(FlowLayout.TRAILING));
     private boolean guardado;
+    private boolean accionAlterna;
 
     FormularioAdmin(Window propietario, String titulo, int ancho, int alto) {
         super(propietario, "MAGISTRA · " + titulo);
@@ -48,6 +52,20 @@ class FormularioAdmin extends JDialog {
         agregar(AdminUI.etiqueta(etiqueta, scroll));
         return campo;
     }
+
+    void agregarAccion(String titulo, AccionEstado accion) {
+        JButton boton = UI.boton(titulo, UI.Estilo.SECUNDARIA);
+        boton.addActionListener(e -> AdminUI.ejecutar(this, () -> {
+            if (accion.ejecutar()) {
+                accionAlterna = true;
+                guardado = true;
+                dispose();
+            }
+        }));
+        botones.add(boton);
+    }
+
+    boolean accionAlterna() { return accionAlterna; }
 
     boolean mostrar(String accion, AdminUI.Accion guardar) {
         JButton aceptar = AdminUI.boton(this, accion, true, () -> {

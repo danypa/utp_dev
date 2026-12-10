@@ -40,7 +40,7 @@ Cada panel construirá su propio menú. **Gestión de recursos** abrirá el CRUD
 | --- | --- |
 | Listar y buscar | Tabla con nombre completo, nombre de usuario cuando exista, correo, rol, estado y fecha de registro en `dd/MM/yyyy`. Buscar por nombre, apellidos, usuario o correo. Combinar la búsqueda con el filtro Todos, Activos o Inactivos. |
 | Crear | Dar de alta un postulante reutilizando las validaciones de nombres, correo y contraseña del registro. Guardar el hash con `PasswordUtils`. |
-| Editar | Actualizar los datos del perfil seleccionado por su ID. Al validar el correo, excluir esa misma cuenta. El formulario conservará la contraseña y el nombre de usuario reservado del administrador. Especialidad y región corresponden al postulante. |
+| Editar | Actualizar los datos del perfil seleccionado por su ID. Al validar el correo, excluir esa misma cuenta. El formulario conservará la contraseña y el nombre de usuario reservado del administrador. Especialidad y región corresponden al postulante. El administrador podrá indicar opcionalmente una nueva contraseña y su confirmación; se guardará como hash y se marcará como no inicial. Si la cuenta está inactiva, mostrará además una acción para reactivarla. |
 | Desactivar | Confirmar la cuenta seleccionada y guardar `estado=0`. La siguiente solicitud de acceso quedará rechazada incluso con la contraseña correcta. La baja conservará el historial y el progreso. |
 | Reactivar | Guardar `estado=1`, refrescar el listado y permitir el acceso con la contraseña existente. |
 

@@ -40,13 +40,16 @@ final class AdminUsuariosView extends JDialog {
         String accion = usuario.isEstado() ? "Eliminar" : "Reactivar";
         if (Aviso.confirmar(this, accion + " cuenta", accion + " el acceso de " + usuario.getNombreCompleto() + ".")) {
             controlador.cambiarEstado(usuario.getIdUsuario(), !usuario.isEstado());
+            String estadoNuevo = usuario.isEstado() ? "desactivada" : "reactivada";
+            Aviso.exito(this, "Cuenta " + estadoNuevo,
+                    "La cuenta de " + usuario.getNombreCompleto() + " fue " + estadoNuevo + " correctamente.");
             cargar();
         }
     }
 
     private void editar(Usuario usuario) throws Exception {
         boolean nuevo = usuario == null;
-        FormularioAdmin form = new FormularioAdmin(this, nuevo ? "Nuevo usuario" : "Editar perfil", 590, 640);
+        FormularioAdmin form = new FormularioAdmin(this, nuevo ? "Nuevo usuario" : "Editar perfil", 590, nuevo ? 640 : 720);
         JTextField nombres = form.texto("Nombres", nuevo ? "" : usuario.getNombres());
         JTextField apellidos = form.texto("Apellidos", nuevo ? "" : usuario.getApellidos());
         JTextField correo = form.texto("Correo electrónico", nuevo ? "" : usuario.getCorreo());
@@ -59,11 +62,31 @@ final class AdminUsuariosView extends JDialog {
             form.agregar(UI.campo("Especialidad (opcional)", especialidad));
             form.agregar(UI.campo("Región (opcional)", region));
         }
+        JPasswordField nuevaClave = nuevo ? null : form.clave("Nueva contraseña (opcional)");
+        JPasswordField confirmacionClave = nuevo ? null : form.clave("Confirmar nueva contraseña");
+        if (!nuevo && !usuario.isEstado()) {
+            form.agregarAccion("Activar cuenta", () -> {
+                if (!Aviso.confirmar(form, "Activar cuenta", "¿Activar el acceso de " + usuario.getNombreCompleto() + "?")) {
+                    return false;
+                }
+                controlador.cambiarEstado(usuario.getIdUsuario(), true);
+                Aviso.exito(form, "Cuenta reactivada",
+                        "La cuenta de " + usuario.getNombreCompleto() + " fue reactivada correctamente.");
+                return true;
+            });
+        }
         if (form.mostrar("Guardar", () -> {
             if (nuevo) controlador.crear(nombres.getText(), apellidos.getText(), correo.getText(),
                     new String(clave.getPassword()), especialidad.getText(), region.getText());
             else controlador.editar(usuario.getIdUsuario(), nombres.getText(), apellidos.getText(), correo.getText(),
-                    especialidad.getText(), region.getText());
-        })) cargar();
+                    especialidad.getText(), region.getText(), new String(nuevaClave.getPassword()),
+                    new String(confirmacionClave.getPassword()));
+        })) {
+            if (!form.accionAlterna()) {
+                Aviso.exito(this, nuevo ? "Usuario creado" : "Usuario actualizado",
+                        nuevo ? "El usuario se registró correctamente." : "Los datos del usuario se actualizaron correctamente.");
+            }
+            cargar();
+        }
     }
 }

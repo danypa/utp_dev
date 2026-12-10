@@ -127,8 +127,22 @@ final class BancoPreguntasView extends JDialog {
         FormularioAdmin form = new FormularioAdmin(this, categoria == null ? "Nueva categoría" : "Editar categoría", 570, 400);
         JTextField nombre = form.texto("Nombre", categoria == null ? "" : categoria.getNombre());
         JTextArea descripcion = form.area("Descripción", categoria == null ? "" : categoria.getDescripcion(), 3);
+        if (categoria != null && !categoria.isEstado()) {
+            form.agregarAccion("Activar categoría", () -> {
+                if (!Aviso.confirmar(form, "Activar categoría", "¿Activar «" + categoria.getNombre() + "»?")) return false;
+                banco.cambiarEstadoCategoria(categoria.getIdCategoria(), true);
+                Aviso.exito(form, "Categoría reactivada", "La categoría «" + categoria.getNombre() + "» fue reactivada correctamente.");
+                return true;
+            });
+        }
         if (form.mostrar("Guardar", () -> banco.guardarCategoria(categoria == null ? 0 : categoria.getIdCategoria(),
-                nombre.getText(), descripcion.getText()))) cargarCatalogo();
+                nombre.getText(), descripcion.getText()))) {
+            if (!form.accionAlterna()) {
+                Aviso.exito(this, categoria == null ? "Categoría creada" : "Categoría actualizada",
+                        categoria == null ? "La categoría se registró correctamente." : "La categoría se actualizó correctamente.");
+            }
+            cargarCatalogo();
+        }
     }
 
     private void editarTema(Tema tema) throws Exception {
@@ -140,8 +154,22 @@ final class BancoPreguntasView extends JDialog {
         form.agregar(AdminUI.etiqueta("Categoría", grupo));
         JTextField nombre = form.texto("Nombre", tema == null ? "" : tema.getNombre());
         JTextArea descripcion = form.area("Descripción", tema == null ? "" : tema.getDescripcion(), 3);
+        if (tema != null && !tema.isEstado()) {
+            form.agregarAccion("Activar tema", () -> {
+                if (!Aviso.confirmar(form, "Activar tema", "¿Activar «" + tema.getNombre() + "»?")) return false;
+                banco.cambiarEstadoTema(tema.getIdTema(), true);
+                Aviso.exito(form, "Tema reactivado", "El tema «" + tema.getNombre() + "» fue reactivado correctamente.");
+                return true;
+            });
+        }
         if (form.mostrar("Guardar", () -> banco.guardarTema(tema == null ? 0 : tema.getIdTema(),
-                AdminUI.id(grupo), nombre.getText(), descripcion.getText()))) cargarCatalogo();
+                AdminUI.id(grupo), nombre.getText(), descripcion.getText()))) {
+            if (!form.accionAlterna()) {
+                Aviso.exito(this, tema == null ? "Tema creado" : "Tema actualizado",
+                        tema == null ? "El tema se registró correctamente." : "El tema se actualizó correctamente.");
+            }
+            cargarCatalogo();
+        }
     }
 
     private void editarPregunta(Pregunta pregunta) throws Exception {
@@ -149,8 +177,16 @@ final class BancoPreguntasView extends JDialog {
         if (pregunta != null) {
             pregunta = banco.verPregunta(pregunta.getIdPregunta());
         }
-        if (new EditorPreguntaView(this, banco, categorias, temas, pregunta,
-                AdminUI.id(categoriaPregunta), AdminUI.id(temaPregunta)).abrir()) cargarCatalogo();
+        boolean nuevo = pregunta == null;
+        EditorPreguntaView editor = new EditorPreguntaView(this, banco, categorias, temas, pregunta,
+                AdminUI.id(categoriaPregunta), AdminUI.id(temaPregunta));
+        if (editor.abrir()) {
+            if (!editor.accionAlterna()) {
+                Aviso.exito(this, nuevo ? "Pregunta creada" : "Pregunta actualizada",
+                        nuevo ? "La pregunta se registró correctamente." : "La pregunta se actualizó correctamente.");
+            }
+            cargarCatalogo();
+        }
     }
 
     private boolean confirmarEstado(String nombre, boolean activo) {
@@ -161,6 +197,9 @@ final class BancoPreguntasView extends JDialog {
     private void estadoCategoria(Categoria categoria) throws Exception {
         if (confirmarEstado(categoria.getNombre(), categoria.isEstado())) {
             banco.cambiarEstadoCategoria(categoria.getIdCategoria(), !categoria.isEstado());
+            String estadoNuevo = categoria.isEstado() ? "desactivada" : "reactivada";
+            Aviso.exito(this, "Categoría " + estadoNuevo,
+                    "La categoría «" + categoria.getNombre() + "» fue " + estadoNuevo + " correctamente.");
             cargarCatalogo();
         }
     }
@@ -168,6 +207,9 @@ final class BancoPreguntasView extends JDialog {
     private void estadoTema(Tema tema) throws Exception {
         if (confirmarEstado(tema.getNombre(), tema.isEstado())) {
             banco.cambiarEstadoTema(tema.getIdTema(), !tema.isEstado());
+            String estadoNuevo = tema.isEstado() ? "desactivado" : "reactivado";
+            Aviso.exito(this, "Tema " + estadoNuevo,
+                    "El tema «" + tema.getNombre() + "» fue " + estadoNuevo + " correctamente.");
             cargarCatalogo();
         }
     }
@@ -175,6 +217,9 @@ final class BancoPreguntasView extends JDialog {
     private void estadoPregunta(Pregunta pregunta) throws Exception {
         if (confirmarEstado(pregunta.getEnunciado(), pregunta.isEstado())) {
             banco.cambiarEstadoPregunta(pregunta.getIdPregunta(), !pregunta.isEstado());
+            String estadoNuevo = pregunta.isEstado() ? "desactivada" : "reactivada";
+            Aviso.exito(this, "Pregunta " + estadoNuevo,
+                    "La pregunta fue " + estadoNuevo + " correctamente.");
             cargarPreguntas();
         }
     }

@@ -87,6 +87,18 @@ public class UsuarioDAOImpl implements UsuarioDAO {
                 postulante == null ? null : postulante.getRegion(), usuario.getIdUsuario());
     }
 
+    public boolean actualizarConClave(Usuario usuario, String hashNuevo) throws SQLException {
+        if (hashNuevo == null || hashNuevo.isEmpty()) {
+            throw new IllegalArgumentException("La nueva contraseña es obligatoria para actualizarla.");
+        }
+        Postulante postulante = usuario instanceof Postulante p ? p : null;
+        return jdbc.ejecutar("UPDATE usuarios SET nombres=?,apellidos=?,correo=?,especialidad=?,region=?,"
+                        + "password_hash=?,clave_inicial=0 WHERE id_usuario=?",
+                usuario.getNombres(), usuario.getApellidos(), usuario.getCorreo(),
+                postulante == null ? null : postulante.getEspecialidad(),
+                postulante == null ? null : postulante.getRegion(), hashNuevo, usuario.getIdUsuario());
+    }
+
     public boolean cambiarClave(int id, String hashAnterior, String hashNuevo) throws SQLException {
         return jdbc.ejecutar("UPDATE usuarios SET password_hash=?,clave_inicial=0 WHERE id_usuario=? "
                 + "AND estado=1 AND BINARY password_hash=BINARY ?",
