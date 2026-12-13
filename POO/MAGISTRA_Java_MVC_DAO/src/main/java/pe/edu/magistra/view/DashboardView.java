@@ -23,6 +23,7 @@ public class DashboardView extends JFrame {
     private final AuthController auth;
     private final DashboardController dashboard;
     private final ProgresoController progreso;
+    private final ReportesController reportes;
     private final JPanel contenido = UI.panel(new BorderLayout());
     private final Map<Categoria, JButton> accesos = new LinkedHashMap<>();
     private final JButton inicio = botonMenu("Inicio");
@@ -45,6 +46,7 @@ public class DashboardView extends JFrame {
         this.auth = auth;
         this.dashboard = dashboard;
         this.progreso = progreso;
+        this.reportes = new ReportesController(auth, jdbc);
         UI.base(this, "MAGISTRA · Panel de práctica", 960, 545);
         setMinimumSize(new Dimension(760, 475));
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -103,11 +105,11 @@ public class DashboardView extends JFrame {
     }
 
     private void abrirHistorial() {
-        new HistorialView(this, new HistorialController(new IntentoDAOImpl(jdbc))).setVisible(true);
+        new HistorialView(this, reportes, Session.get().getIdUsuario()).setVisible(true);
     }
 
     private void abrirProgreso() {
-        new ProgresoView(this, progreso).setVisible(true);
+        new ProgresoView(this, reportes, Session.get().getIdUsuario()).setVisible(true);
     }
 
     private void abrirRecursos() {

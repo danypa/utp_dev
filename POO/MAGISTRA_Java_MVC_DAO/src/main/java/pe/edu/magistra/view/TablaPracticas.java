@@ -1,5 +1,6 @@
 package pe.edu.magistra.view;
 
+import pe.edu.magistra.model.Usuario;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -7,6 +8,8 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableColumn;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
 enum TablaPracticas {
     HISTORIAL("Historial de prácticas", 1, 4,
@@ -44,17 +47,62 @@ enum TablaPracticas {
         };
     }
 
-    JPanel panel(DefaultTableModel modelo, String resumen, String mensajeVacio) {
-        JPanel cuerpo = UI.panel(new BorderLayout());
+    @FunctionalInterface
+    interface Consulta {
+        Usuario cargar(DefaultTableModel modelo) throws Exception;
+    }
+
+    void preparar(JDialog vista, Consulta consulta) {
+        vista.setTitle("MAGISTRA · " + titulo);
+        AdminUI.preparar(vista, 900, 465);
+        vista.setMinimumSize(new Dimension(640, 300));
+        DefaultTableModel modelo = crearModelo();
+        JPanel cuerpo = UI.panel(new BorderLayout(0, 12));
         cuerpo.setBorder(UI.margen(18, 20, 20, 20));
-        if (modelo.getRowCount() == 0) {
-            JLabel aviso = UI.texto(mensajeVacio, 14, Font.PLAIN, UI.SECUNDARIO);
-            aviso.setHorizontalAlignment(SwingConstants.CENTER);
-            cuerpo.add(aviso);
-        } else {
-            cuerpo.add(listado(modelo));
+        String titular = "";
+        try {
+            Usuario usuario = consulta.cargar(modelo);
+            String identidad = usuario.getNombreCompleto() + " (ID " + usuario.getIdUsuario() + ")";
+            titular = identidad;
+            int cantidad = modelo.getRowCount();
+            if (cantidad == 0) {
+                cuerpo.add(mensaje("Este postulante aún no tiene prácticas finalizadas."));
+            } else {
+                cuerpo.add(listado(modelo));
+            }
+            JButton pdf = UI.boton("Imprimir / guardar PDF", UI.Estilo.PRINCIPAL);
+            pdf.addActionListener(e -> ExportacionReporte.elegirDestino(vista, pdf, titulo, identidad,
+                    name().toLowerCase(java.util.Locale.ROOT) + "-" + usuario.getIdUsuario(),
+                    List.of(columnas), filasParaPdf(modelo)));
+            JPanel pie = UI.panel(new BorderLayout());
+            String unidad = this == HISTORIAL ? (cantidad == 1 ? "intento finalizado" : "intentos finalizados")
+                    : (cantidad == 1 ? "tema" : "temas");
+            pie.add(UI.texto(cantidad + " " + unidad, 13, Font.PLAIN, UI.SECUNDARIO), BorderLayout.WEST);
+            pie.add(pdf, BorderLayout.EAST);
+            cuerpo.add(pie, BorderLayout.SOUTH);
+        } catch (Exception e) {
+            cuerpo.add(mensaje("No se pudo cargar el reporte."));
+            UI.error(vista.getOwner(), "No se pudo cargar el reporte", e);
         }
-        return UI.marco(titulo, resumen, cuerpo);
+        vista.setContentPane(UI.marco(titulo, titular, cuerpo));
+    }
+
+    private JLabel mensaje(String texto) {
+        JLabel etiqueta = UI.texto(texto, 14, Font.PLAIN, UI.SECUNDARIO);
+        etiqueta.setHorizontalAlignment(SwingConstants.CENTER);
+        return etiqueta;
+    }
+
+    private List<List<String>> filasParaPdf(DefaultTableModel modelo) {
+        List<List<String>> filas = new ArrayList<>(modelo.getRowCount());
+        for (int i = 0; i < modelo.getRowCount(); i++) {
+            List<String> fila = new ArrayList<>(columnas.length);
+            for (int j = 0; j < columnas.length; j++) {
+                fila.add(java.util.Objects.toString(modelo.getValueAt(i, j), ""));
+            }
+            filas.add(fila);
+        }
+        return filas;
     }
 
     private JScrollPane listado(DefaultTableModel modelo) {

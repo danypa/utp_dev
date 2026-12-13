@@ -53,6 +53,7 @@ public final class AdministracionIT {
         prueba.usuarios();
         prueba.catalogo();
         prueba.practicaAbierta();
+        prueba.reportes();
         prueba.recursos();
         prueba.datosDemostrativos();
         System.out.println("Verificaciones de negocio aprobadas: " + prueba.verificaciones);
@@ -224,6 +225,38 @@ public final class AdministracionIT {
                 "Historial y progreso conservados");
         auth.login("admin", claveAdmin);
         System.out.println("OK concurrencia, práctica abierta, resumen, historial y progreso");
+    }
+
+    private void reportes() throws Exception {
+        ReportesController reportes = new ReportesController(auth, jdbc);
+        String segundoCorreo = "otro-" + correo;
+        cuentas.crear("Segundo", marca, segundoCorreo, "secreto2", "", "");
+        int segundoId = reportes.buscarPostulantes(segundoCorreo).get(0).getIdUsuario();
+        comprobar(reportes.buscarPostulantes("").stream().allMatch(u -> u.getRol() == RolUsuario.POSTULANTE),
+                "Solo se ofrecen postulantes en los reportes");
+        comprobar(reportes.historial(segundoId).isEmpty() && reportes.progreso(segundoId).isEmpty(),
+                "El usuario nuevo tiene ambos reportes vacíos");
+        rechaza(IllegalArgumentException.class, "La cuenta admin no es titular de reportes", () -> reportes.historial(idAdmin));
+        List<FilaHistorial> historial = reportes.historial(idUsuario);
+        comprobar(historial.size() == 2 && historial.get(0).correctas() == 0 && historial.get(1).correctas() == 1,
+                "El administrador obtiene los intentos del postulante en orden");
+        comprobar(reportes.progreso(idUsuario).get(0).getTotalIntentos() == 2, "Progreso del postulante seleccionado");
+        Usuario postulante = auth.login(correo, "secreto1");
+        comprobar(reportes.historial(idUsuario).equals(historial), "Ambos roles consultan el mismo historial");
+        rechaza(SecurityException.class, "Postulante no busca usuarios", () -> reportes.buscarPostulantes(""));
+        rechaza(SecurityException.class, "Historial ajeno protegido", () -> reportes.historial(segundoId));
+        rechaza(SecurityException.class, "Progreso ajeno protegido", () -> reportes.progreso(segundoId));
+        auth.login("admin", claveAdmin);
+        cuentas.cambiarEstado(idUsuario, false);
+        comprobar(reportes.buscarPostulantes(correo).stream().anyMatch(u -> u.getIdUsuario() == idUsuario && !u.isEstado())
+                && reportes.historial(idUsuario).equals(historial), "Reportes administrativos de usuarios inactivos");
+        Session.iniciar(postulante);
+        rechaza(SecurityException.class, "La sesión del postulante inactivo pierde acceso", () -> reportes.progreso(idUsuario));
+        auth.logout();
+        rechaza(SecurityException.class, "Sesión cerrada", () -> reportes.historial(idUsuario));
+        auth.login("admin", claveAdmin);
+        cuentas.cambiarEstado(idUsuario, true);
+        System.out.println("OK permisos, aislamiento y contenido de los reportes");
     }
 
     private void recursos() throws Exception {

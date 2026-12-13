@@ -17,6 +17,10 @@ public class HistorialController {
         return d.listarPorUsuario(Session.get().getIdUsuario());
     }
 
+    public List<FilaHistorial> historial() throws Exception {
+        return d.historialPorUsuario(Session.get().getIdUsuario());
+    }
+
     public Optional<Resultado> resultado(long id) throws Exception {
         return d.resultadoDe(id);
     }

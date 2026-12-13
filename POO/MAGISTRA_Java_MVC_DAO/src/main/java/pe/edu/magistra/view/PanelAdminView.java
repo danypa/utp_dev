@@ -49,6 +49,9 @@ final class PanelAdminView extends JFrame {
         modulo(accesos, modulos, "Gestión de recursos", "Publica y actualiza los materiales disponibles para los postulantes.",
                 UI.IconoDashboard.RECURSOS,
                 () -> new AdminRecursosView(this, recursos).setVisible(true));
+        modulo(accesos, modulos, "Reportes por postulante", "Consulta y exporta el historial y el progreso de un postulante.",
+                UI.IconoDashboard.HISTORIAL,
+                () -> new ReportesAdminView(this, new ReportesController(auth, jdbc)).setVisible(true));
         JButton clave = UI.dashboardButton("Cambiar contraseña", UI.iconoDashboard(UI.IconoDashboard.CLAVE));
         clave.setToolTipText("Actualiza la contraseña de la cuenta administrativa.");
         clave.addActionListener(e -> AdminUI.ejecutar(this, this::cambiarClave));

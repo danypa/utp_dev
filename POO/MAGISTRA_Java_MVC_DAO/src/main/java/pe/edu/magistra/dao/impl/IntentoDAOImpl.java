@@ -90,6 +90,21 @@ public class IntentoDAOImpl implements IntentoDAO {
         return l;
     }
 
+    @Override
+    public List<FilaHistorial> historialPorUsuario(int idUsuario) throws SQLException {
+        String sql = """
+                SELECT i.fecha_inicio, t.nombre, r.correctas, r.total_preguntas, r.puntaje, r.tiempo_total_segundos
+                FROM intentos_practica i
+                JOIN resultados r ON r.id_intento = i.id_intento
+                JOIN temas t ON t.id_tema = i.id_tema
+                WHERE i.id_usuario = ? AND i.estado = 'FINALIZADO'
+                ORDER BY i.fecha_inicio DESC, i.id_intento DESC
+                """;
+        return jdbc.listar(sql, fila -> new FilaHistorial(fila.getTimestamp("fecha_inicio").toLocalDateTime(),
+                fila.getString("nombre"), fila.getInt("correctas"), fila.getInt("total_preguntas"),
+                fila.getDouble("puntaje"), fila.getInt("tiempo_total_segundos")), idUsuario);
+    }
+
     public Optional<Resultado> resultadoDe(long id) throws Exception {
         try (Connection c = jdbc.abrir(); PreparedStatement p = c.prepareStatement("SELECT * FROM resultados WHERE id_intento=?")) {
             p.setLong(1, id);

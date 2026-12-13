@@ -10,7 +10,7 @@ final class Aviso extends JDialog {
     private boolean aceptado;
 
     static boolean confirmar(Window propietario, String titulo, String mensaje) {
-        Aviso aviso = new Aviso(propietario, Tipo.ATENCION, titulo, mensaje, true);
+        Aviso aviso = new Aviso(propietario, Tipo.ATENCION, titulo, mensaje, "Confirmar", "Cancelar");
         aviso.setLocationRelativeTo(propietario);
         aviso.setVisible(true);
         return aviso.aceptado;
@@ -49,11 +49,18 @@ final class Aviso extends JDialog {
         mostrar(origen, Tipo.EXITO, titulo, mensaje);
     }
 
-    Aviso(Window propietario, Tipo tipo, String titulo, String mensaje) {
-        this(propietario, tipo, titulo, mensaje, false);
+    static boolean ofrecerAbrirPdf(Window propietario, String mensaje) {
+        Aviso aviso = new Aviso(propietario, Tipo.EXITO, "PDF guardado", mensaje, "Abrir para imprimir", "Cerrar");
+        aviso.setLocationRelativeTo(propietario);
+        aviso.setVisible(true);
+        return aviso.aceptado;
     }
 
-    private Aviso(Window propietario, Tipo tipo, String titulo, String mensaje, boolean confirmar) {
+    Aviso(Window propietario, Tipo tipo, String titulo, String mensaje) {
+        this(propietario, tipo, titulo, mensaje, "Aceptar", null);
+    }
+
+    private Aviso(Window propietario, Tipo tipo, String titulo, String mensaje, String accion, String secundaria) {
         super(propietario, "MAGISTRA · " + titulo, ModalityType.APPLICATION_MODAL);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setResizable(false);
@@ -74,12 +81,12 @@ final class Aviso extends JDialog {
         fila.add(textos, BorderLayout.CENTER);
         cuerpo.add(fila, BorderLayout.CENTER);
 
-        JButton aceptar = UI.boton(confirmar ? "Confirmar" : "Aceptar", UI.Estilo.PRINCIPAL);
+        JButton aceptar = UI.boton(accion, UI.Estilo.PRINCIPAL);
         aceptar.setBorder(UI.margen(9, 24, 9, 24));
         aceptar.addActionListener(e -> { aceptado = true; dispose(); });
         JPanel acciones = UI.panel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
-        if (confirmar) {
-            JButton cancelar = UI.boton("Cancelar", UI.Estilo.SECUNDARIA);
+        if (secundaria != null) {
+            JButton cancelar = UI.boton(secundaria, UI.Estilo.SECUNDARIA);
             cancelar.addActionListener(e -> dispose());
             acciones.add(cancelar);
         }

@@ -64,10 +64,20 @@ public class UsuarioDAOImpl implements UsuarioDAO {
     }
 
     public List<Usuario> buscar(String texto, Boolean activo) throws SQLException {
-        String sql = "SELECT " + PERFIL + " FROM usuarios WHERE (? IS NULL OR estado=?) "
+        return buscar(texto, activo, null);
+    }
+
+    @Override
+    public List<Usuario> buscarPostulantes(String texto) throws SQLException {
+        return buscar(texto, null, RolUsuario.POSTULANTE);
+    }
+
+    private List<Usuario> buscar(String texto, Boolean activo, RolUsuario rol) throws SQLException {
+        String sql = "SELECT " + PERFIL + " FROM usuarios WHERE (? IS NULL OR estado=?) AND (? IS NULL OR rol=?) "
                 + "AND CONCAT_WS(' ',nombres,apellidos,nombre_usuario,correo) LIKE ? ESCAPE '!' "
                 + "ORDER BY apellidos,nombres,id_usuario";
-        return jdbc.listar(sql, UsuarioDAOImpl::perfil, activo, activo, Jdbc.contiene(texto));
+        String filtroRol = rol == null ? null : rol.name();
+        return jdbc.listar(sql, UsuarioDAOImpl::perfil, activo, activo, filtroRol, filtroRol, Jdbc.contiene(texto));
     }
 
     public boolean insertar(Usuario usuario) throws SQLException {

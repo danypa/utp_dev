@@ -9,6 +9,7 @@ public interface UsuarioDAO extends CrudDAO<Usuario> {
     boolean existeCorreo(String correo, int excluirId) throws Exception;
     boolean administradorActivo(int id) throws Exception;
     List<Usuario> buscar(String texto, Boolean activo) throws Exception;
+    List<Usuario> buscarPostulantes(String texto) throws Exception;
     boolean cambiarEstado(int administrador, int id, boolean activo) throws Exception;
     boolean cambiarClave(int id, String hashAnterior, String hashNuevo) throws Exception;
     boolean actualizarConClave(Usuario usuario, String hashNuevo) throws Exception;

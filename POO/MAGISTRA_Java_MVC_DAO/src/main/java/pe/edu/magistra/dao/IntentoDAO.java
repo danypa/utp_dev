@@ -9,6 +9,8 @@ public interface IntentoDAO {
 
     List<IntentoPractica> listarPorUsuario(int idUsuario) throws Exception;
 
+    List<FilaHistorial> historialPorUsuario(int idUsuario) throws Exception;
+
     Optional<Resultado> resultadoDe(long idIntento) throws Exception;
 
     String nombreTemaDe(long idIntento) throws Exception;
